@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrainBreak – free brain games</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#667085; --accent:#4f46e5; --ok:#16a34a; --bad:#dc2626; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 480px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: .95rem; }
+  nav { display:flex; gap:8px; margin-bottom:16px; }
+  nav button { flex:1; padding:10px 6px; border:1px solid #d5d9e4; background:var(--card); border-radius:10px; cursor:pointer; font-size:.9rem; }
+  nav button[aria-selected="true"] { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .card { background:var(--card); border-radius:16px; padding:20px; box-shadow:0 1px 3px rgba(0,0,0,.08); text-align:center; }
+  .stats { display:flex; justify-content:space-between; color:var(--muted); font-size:.9rem; margin-bottom:12px; }
+  .prompt { font-size: 2.4rem; font-weight: 700; margin: 24px 0; min-height: 3rem; }
+  .msg { min-height: 1.4rem; color: var(--muted); margin: 8px 0 16px; }
+  .primary { padding:12px 24px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:1rem; cursor:pointer; }
+  button:focus-visible, input:focus-visible { outline:3px solid #a5b4fc; outline-offset:2px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin: 12px 0; }
+  .cell { aspect-ratio:1; border:0; border-radius:12px; background:#e5e7f0; cursor:pointer; }
+  .cell.lit { background: var(--accent); }
+  .cell.wrong { background: var(--bad); }
+  input { font-size:1.4rem; width:8rem; text-align:center; padding:8px; border:2px solid #d5d9e4; border-radius:10px; }
+  .choices { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .choices button { padding:14px; border:2px solid #d5d9e4; background:#fff; border-radius:10px; font-size:1rem; cursor:pointer; }
+  footer { margin-top:24px; color:var(--muted); font-size:.8rem; text-align:center; }
+  @media (prefers-reduced-motion: no-preference) { .cell { transition: background .15s; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>🧠 BrainBreak</h1>
+  <p class="sub">Free. No account. No ads. Pick any game.</p>
+  <nav role="tablist" id="tabs"></nav>
+  <section class="card" id="game" aria-live="polite"></section>
+  <footer>Scores are saved only in your browser.</footer>
+</main>
+<script>
+"use strict";
+const $ = (sel) => document.querySelector(sel);
+const game = $("#game");
+let cleanup = () => {}; // stops timers of the active game
+
+// ---- Best scores kept in localStorage (no account needed) ----
+// Falls back to memory if storage is blocked (e.g. private mode), so the game never crashes.
+const memoryStore = {};
+const bestOf = (id) => {
+  try { return Number(localStorage.getItem("best-" + id) || 0); }
+  catch { return memoryStore[id] || 0; }
+};
+function saveBest(id, score) {
+  if (score <= bestOf(id)) return;
+  memoryStore[id] = score;
+  try { localStorage.setItem("best-" + id, score); } catch { /* storage blocked: memory only */ }
+}
+
+// Shared helpers for the 30 s timed games
+function startTimer(seconds, onTick, onEnd) {
+  let left = seconds;
+  onTick(left);
+  const id = setInterval(() => {
+    left -= 1;
+    onTick(left);
+    if (left <= 0) { clearInterval(id); onEnd(); }
+  }, 1000);
+  return () => clearInterval(id);
+}
+const rand = (n) => Math.floor(Math.random() * n);
+
+function shell(id, title, body) {
+  game.innerHTML = `
+    <div class="stats"><span>${title}</span><span>Best: <b id="best">${bestOf(id)}</b></span></div>
+    ${body}`;
+}
+
+// ---- Game 1: Memory sequence ----
+function memoryGame() {
+  const id = "memory";
+  shell(id, "Memory sequence", `
+    <div class="msg" id="msg">Watch the squares, then repeat the order.</div>
+    <div class="grid" id="grid">${'<button class="cell" aria-label="square"></button>'.repeat(9)}</div>
+    <button class="primary" id="start">Start</button>`);
+  const cells = [...game.querySelectorAll(".cell")];
+  const msg = $("#msg");
+  let seq = [], pos = 0, accepting = false, alive = true, timeouts = [];
+  const later = (fn, ms) => timeouts.push(setTimeout(fn, ms));
+  cleanup = () => { alive = false; timeouts.forEach(clearTimeout); };
+
+  function flash(i, cls = "lit", ms = 400) {
+    cells[i].classList.add(cls);
+    later(() => cells[i].classList.remove(cls), ms);
+  }
+  function showSequence() {
+    accepting = false; pos = 0;
+    msg.textContent = `Level ${seq.length} – watch…`;
+    seq.forEach((cell, k) => later(() => flash(cell), 700 * (k + 1)));
+    later(() => { accepting = true; msg.textContent = "Your turn!"; }, 700 * (seq.length + 1));
+  }
+  function nextLevel() { seq.push(rand(9)); showSequence(); }
+  function gameOver() {
+    accepting = false;
+    const score = seq.length - 1;
+    saveBest(id, score);
+    $("#best").textContent = bestOf(id);
+    msg.textContent = `Game over – you reached level ${score}.`;
+    $("#start").hidden = false;
+  }
+  cells.forEach((cell, i) => cell.addEventListener("click", () => {
+    if (!accepting || !alive) return;
+    if (i === seq[pos]) {
+      flash(i);
+      pos += 1;
+      if (pos === seq.length) { accepting = false; later(nextLevel, 800); }
+    } else { flash(i, "wrong", 500); gameOver(); }
+  }));
+  $("#start").addEventListener("click", () => { seq = []; $("#start").hidden = true; nextLevel(); });
+}
+
+// ---- Game 2: Quick math (30 s) ----
+function mathGame() {
+  const id = "math";
+  shell(id, "Quick math", `
+    <div class="stats"><span>Time: <b id="time">30</b></span><span>Score: <b id="score">0</b></span></div>
+    <div class="prompt" id="q">Ready?</div>
+    <input id="ans" inputmode="numeric" autocomplete="off" aria-label="Answer" hidden>
+    <div class="msg" id="msg">Solve as many as you can in 30 seconds.</div>
+    <button class="primary" id="start">Start</button>`);
+  let a, b, op, score = 0;
+  function ask() {
+    op = ["+", "-", "×"][rand(3)];
+    a = op === "×" ? rand(11) + 2 : rand(40) + 5;
+    b = op === "×" ? rand(11) + 2 : rand(40) + 5;
+    if (op === "-" && b > a) [a, b] = [b, a]; // keep answers non-negative
+    $("#q").textContent = `${a} ${op} ${b}`;
+  }
+  const solve = () => (op === "+" ? a + b : op === "-" ? a - b : a * b);
+  $("#start").addEventListener("click", () => {
+    score = 0; $("#score").textContent = 0;
+    $("#start").hidden = true;
+    const input = $("#ans"); input.hidden = false; input.value = ""; input.focus();
+    ask();
+    cleanup = startTimer(30, (t) => { $("#time").textContent = t; }, () => {
+      input.hidden = true; $("#start").hidden = false;
+      saveBest(id, score); $("#best").textContent = bestOf(id);
+      $("#q").textContent = "Time!"; $("#msg").textContent = `You solved ${score}.`;
+    });
+    input.onkeydown = (e) => {
+      if (e.key !== "Enter" || input.value === "") return;
+      if (Number(input.value) === solve()) { score += 1; $("#score").textContent = score; }
+      input.value = ""; ask();
+    };
+  });
+}
+
+// ---- Game 3: Color reflex / Stroop (30 s) ----
+function reflexGame() {
+  const id = "reflex";
+  const colors = [["Red", "#dc2626"], ["Blue", "#2563eb"], ["Green", "#16a34a"], ["Orange", "#ea580c"]];
+  shell(id, "Color reflex", `
+    <div class="stats"><span>Time: <b id="time">30</b></span><span>Score: <b id="score">0</b></span></div>
+    <div class="prompt" id="word">Ready?</div>
+    <div class="msg" id="msg">Tap the COLOR of the word, not what it says.</div>
+    <div class="choices" id="choices">${colors.map(([n]) => `<button data-c="${n}" disabled>${n}</button>`).join("")}</div>
+    <p><button class="primary" id="start">Start</button></p>`);
+  let ink, score = 0;
+  function next() {
+    const [text] = colors[rand(4)];
+    const [inkName, inkHex] = colors[rand(4)];
+    ink = inkName;
+    const w = $("#word"); w.textContent = text.toUpperCase(); w.style.color = inkHex;
+  }
+  $("#start").addEventListener("click", () => {
+    score = 0; $("#score").textContent = 0; $("#start").hidden = true;
+    game.querySelectorAll("[data-c]").forEach((b) => (b.disabled = false));
+    next();
+    cleanup = startTimer(30, (t) => { $("#time").textContent = t; }, () => {
+      game.querySelectorAll("[data-c]").forEach((b) => (b.disabled = true));
+      saveBest(id, score); $("#best").textContent = bestOf(id);
+      $("#word").textContent = "Time!"; $("#word").style.color = "";
+      $("#msg").textContent = `Final score: ${score}.`; $("#start").hidden = false;
+    });
+  });
+  $("#choices").addEventListener("click", (e) => {
+    const c = e.target.dataset.c; if (!c) return;
+    score = Math.max(0, score + (c === ink ? 1 : -1)); // wrong answer costs 1 point
+    $("#score").textContent = score; next();
+  });
+}
+
+// ---- Tabs: the player can switch games at any time ----
+const games = [["memory", "Memory", memoryGame], ["math", "Math", mathGame], ["reflex", "Reflex", reflexGame]];
+const tabs = $("#tabs");
+games.forEach(([id, label, run]) => {
+  const b = document.createElement("button");
+  b.textContent = label; b.setAttribute("role", "tab");
+  b.addEventListener("click", () => {
+    cleanup(); cleanup = () => {};
+    tabs.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", x === b));
+    run();
+  });
+  tabs.append(b);
+});
+tabs.firstChild.click();
+</script>
+</body>
+</html>

@@ -1,27 +1,69 @@
-# Lumosity feedback analysis
+# 🧠 BrainBreak – a free brain game built from Lumosity user feedback
 
-Small Python tool that analyzes ~50k Lumosity Google Play reviews
-(`lumosity-feedbacks.md` from [seyyah/challenge1](https://github.com/seyyah/challenge1))
-and produces [`report.md`](report.md).
+Two parts, one story: **first we read what users complain about, then we build a game that fixes it.**
 
-## What it does
-- Parses every review (stars, date, app version, likes, text)
-- Rating distribution, yearly trend, lowest-rated app versions
-- Keyword-based themes: why users are unhappy (1–2★) vs. happy (4–5★)
-- Most-liked complaints
+1. **Analysis** – `analyze.py` reads ~50k Lumosity Google Play reviews and writes [`report.md`](report.md).
+2. **Game** – [`docs/index.html`](docs/index.html) is a small playable brain-training site shaped by that report.
 
-## Run
-Python 3.8+, standard library only.
+> Design notes: [`PLAN.md`](PLAN.md)
+
+## 📊 What the reviews say
+
+49,703 reviews (2014–2026), average **4.28★**. Among 1–2★ reviews:
+
+| Complaint | Share of 1–2★ reviews |
+|---|---:|
+| Price / paywall | 45.1% |
+| Login / account problems | 17.8% |
+| Bugs / crashes | 12.5% |
+| Too few free games | 8.0% |
+| Ads | 2.2% |
+
+Happy users (4–5★) mostly talk about **fun** (60%) and **brain benefit** (33%).
+Full tables: [`report.md`](report.md).
+
+## 🎮 The game
+
+Three mini games, all unlocked from the start:
+
+| Game | What you do |
+|---|---|
+| **Memory** | Watch a growing sequence of squares, repeat it. Score = level reached. |
+| **Math** | Solve as many quick sums as you can in 30 s. |
+| **Reflex** | Tap the *color* of the word, not what it says (Stroop). Wrong answer = −1. |
+
+### Feedback → design decision
+
+| Complaint | What BrainBreak does |
+|---|---|
+| Paywall, few free games | Every game is free and open |
+| Login / account issues | No account; best scores live in your browser |
+| Bugs and crashes | One static page, zero dependencies, no build step |
+| Ads | None |
+| "I can't swap games I don't like" | Switch games any time |
+| Unfair scoring | Simple, visible scoring; best score always shown |
+
+## ▶️ Run it
+
+Game – open `docs/index.html` in any browser (or serve the `docs/` folder with GitHub Pages).
+
+Analysis – Python 3.8+, standard library only:
 
 ```bash
 curl -O https://raw.githubusercontent.com/seyyah/challenge1/main/lumosity-feedbacks.md
 python analyze.py lumosity-feedbacks.md report.md
 ```
 
-## Main finding
-Average rating is 4.28★. Among 1–2★ reviews, the paywall/pricing is the most
-common complaint (~45%), followed by login/account (~18%) and bugs (~12%).
-Happy users mention fun and brain-training benefits.
+## ⚠️ Limits
 
-## Limits
-Theme detection is keyword matching, so it is a rough signal, not a classifier.
+- Theme detection is keyword matching: a rough signal, not a classifier.
+- The game is a minimal prototype, not a clinically validated brain trainer.
+
+## 📁 Structure
+
+```
+analyze.py    review analyzer
+report.md     generated analysis
+docs/         the game (static, GitHub Pages ready)
+PLAN.md       design plan
+```
