@@ -1,9 +1,11 @@
 # 🧠 BrainBreak – a free brain game built from Lumosity user feedback
 
+### ▶️ [Play the live game](https://osmanalanda.github.io/lumosity-feedback-analysis/)
+
 Two parts, one story: **first we read what users complain about, then we build a game that fixes it.**
 
 1. **Analysis** – `analyze.py` reads ~50k Lumosity Google Play reviews and writes [`report.md`](report.md).
-2. **Game** – [`docs/index.html`](docs/index.html) is a small playable brain-training site shaped by that report.
+2. **Game** – [`docs/index.html`](docs/index.html) ([live](https://osmanalanda.github.io/lumosity-feedback-analysis/)) is a small playable brain-training site shaped by that report.
 
 > Design notes: [`PLAN.md`](PLAN.md)
 
@@ -45,7 +47,7 @@ Three mini games, all unlocked from the start:
 
 ## ▶️ Run it
 
-Game – open `docs/index.html` in any browser (or serve the `docs/` folder with GitHub Pages).
+Game – play it live at https://osmanalanda.github.io/lumosity-feedback-analysis/ or open `docs/index.html` locally in any browser.
 
 Analysis – Python 3.8+, standard library only:
 
